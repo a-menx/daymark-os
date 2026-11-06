@@ -1,0 +1,6 @@
+{
+  "name": "Daymark — Personal Life Planning Workspace",
+  "description": "A calm, editorial personal operating system combining a signature weekly horizontal timeline with tasks, habits, goals, ideas, and weekly reviews.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-primary: #EDE2D8;
+    --bg-surface: #FAF6F2;
+    --bg-surface-subtle: #EFE7DE;
+    --bg-glass: rgba(250, 246, 242, 0.95);
+    --border-subtle: #C8B3A0;
+    --border-dark: #8C705B;
+    --border-focus: #C25E2E;
+    --text-primary: #181310;
+    --text-secondary: #524339;
+    --text-muted: #786455;
+
+    /* Luminous Category Colors (Soothing eye-friendly tones) */
+    --cat-university: #2563EB;
+    --cat-work: #EA580C;
+    --cat-shift: #D97706;
+    --cat-health: #0D9488;
+    --cat-faith: #7C3AED;
+    --cat-business: #4F46E5;
+    --cat-personal: #059669;
+  }
+
+  .dark {
+    --bg-primary: #161413;
+    --bg-surface: rgba(32, 28, 26, 0.85);
+    --bg-surface-subtle: rgba(43, 38, 35, 0.75);
+    --bg-glass: rgba(25, 22, 20, 0.55);
+    --border-subtle: rgba(255, 255, 255, 0.15);
+    --border-dark: rgba(255, 255, 255, 0.08);
+    --border-focus: #818CF8;
+    --text-primary: #FAFAF9;
+    --text-secondary: #D6D3D1;
+    --text-muted: #A8A29E;
+
+    --cat-university: #3B82F6;
+    --cat-work: #F97316;
+    --cat-shift: #F59E0B;
+    --cat-health: #14B8A6;
+    --cat-faith: #8B5CF6;
+    --cat-business: #6366F1;
+    --cat-personal: #10B981;
+  }
+}
+
+/* Sleek hardware-composited global scrollbars (Replaces thick white Windows/OS bars) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  color: var(--text-primary);
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* COSMO™ Translucent Smoked-Terracotta / Warm Umber Frame (High-Contrast Separation in Light Mode) */
+.o2-board {
+  background: linear-gradient(165deg, rgba(214, 195, 178, 0.88) 0%, rgba(186, 160, 138, 0.92) 100%);
+  border: 1px solid rgba(120, 92, 72, 0.35);
+  box-shadow: 0 30px 90px -12px rgba(60, 40, 25, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.dark .o2-board {
+  background: linear-gradient(135deg, rgba(35, 31, 29, 0.84) 0%, rgba(28, 26, 25, 0.88) 50%, rgba(41, 35, 31, 0.84) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 30px 90px -12px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* P58 / COSMO™ Warm Alabaster Contrast Card */
+.p58-alabaster-card {
+  background: #FAF6F2;
+  color: #181310;
+  box-shadow: 0 14px 34px -8px rgba(90, 60, 40, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border: 1.5px solid #C8B3A0;
+}
+
+.dark .p58-alabaster-card {
+  background: #E8E6E1;
+  color: #141413;
+  box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* COSMO™ Deep Espresso Smoked-Glass Top Nav Capsule (100% Razor-Sharp Contrast in Light Mode) */
+.o2-nav-pill {
+  background: rgba(36, 30, 27, 0.95);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid #4A3E37;
+  box-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  color: #FAF6F2;
+}
+
+.dark .o2-nav-pill {
+  background: rgba(30, 26, 24, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  color: #FAFAF9;
+}
+
+/* Folder Tab Notch for GRID DAILY tactile archive effect */
+.folder-tab-notch {
+  clip-path: polygon(0% 0%, calc(100% - 14px) 0%, 100% 100%, 0% 100%);
+}
+
+/* Horizontal timeline custom scrollbar */
+.timeline-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+.timeline-scroll::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 9999px;
+}
+.timeline-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 9999px;
+}
+.dark .timeline-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Luminous Glass Activity Capsule - High-craft specular surface (No nested backdrop-filter overdraw) */
+.activity-capsule {
+  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* GPU-Accelerated Crimson Urgent Glow Pulse (Opacity & Transform Compositing) */
+@keyframes urgent-pulse-keyframes {
+  0%, 100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(1.02);
+  }
+}
+
+.urgent-glow-pulse {
+  position: relative;
+}
+
+.urgent-glow-pulse::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid #ef4444;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.8);
+  pointer-events: none;
+  will-change: opacity, transform;
+  animation: urgent-pulse-keyframes 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
