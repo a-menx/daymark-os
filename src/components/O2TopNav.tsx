@@ -24,6 +24,7 @@ import {
   Sparkles,
   HardDrive,
   Link2,
+  Zap,
 } from 'lucide-react';
 
 interface NavItem {
@@ -105,9 +106,11 @@ export const O2TopNav: React.FC = () => {
   const [showQuickAddMenu, setShowQuickAddMenu] = useState(false);
   const [showWallpaperMenu, setShowWallpaperMenu] = useState(false);
   const [showDiskSyncMenu, setShowDiskSyncMenu] = useState(false);
+  const [showMobileControlsMenu, setShowMobileControlsMenu] = useState(false);
   const quickAddRef = useRef<HTMLDivElement>(null);
   const wallpaperRef = useRef<HTMLDivElement>(null);
   const diskSyncRef = useRef<HTMLDivElement>(null);
+  const mobileControlsRef = useRef<HTMLDivElement>(null);
 
   const pendingTasksCount = tasks.filter(t => t.status !== 'done').length;
 
@@ -121,6 +124,9 @@ export const O2TopNav: React.FC = () => {
       }
       if (diskSyncRef.current && !diskSyncRef.current.contains(event.target as Node)) {
         setShowDiskSyncMenu(false);
+      }
+      if (mobileControlsRef.current && !mobileControlsRef.current.contains(event.target as Node)) {
+        setShowMobileControlsMenu(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -141,20 +147,37 @@ export const O2TopNav: React.FC = () => {
     <>
       <header className="sticky top-3 z-50 px-3 sm:px-4 md:px-8 max-w-7xl mx-auto w-full">
         <div className="o2-nav-pill rounded-full px-3.5 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:gap-3 text-stone-900 dark:text-stone-100 transition-all">
-          {/* Left: Futuristic DAYMARK® wordmark + technical subtitle */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Left: Futuristic DAYMARK® wordmark + technical subtitle + Mobile Minimal Save Dot */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               onClick={() => setActiveTab('week')}
-              className="flex items-center gap-2 sm:gap-2.5 text-left focus:outline-none group"
+              className="flex items-center gap-2 sm:gap-2.5 text-left focus:outline-none group cursor-pointer"
             >
               <div className="w-8 h-8 rounded-full bg-[#F5EFEA] text-[#181412] dark:bg-white dark:text-stone-950 font-black text-xs flex items-center justify-center tracking-tighter shadow-sm group-hover:scale-105 transition-transform">
                 02
               </div>
               <div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <span className="font-black text-xs sm:text-sm tracking-widest uppercase font-mono text-[#FAF6F2] dark:text-white drop-shadow-xs">
                     DAYMARK<span className="text-[10px] text-[#C8B3A0] dark:text-white/80">®</span>
                   </span>
+                  {/* Minimal Save Dot (< 768px Mobile Only) */}
+                  <span
+                    className={`md:hidden w-2 h-2 rounded-full shrink-0 transition-all ${
+                      saveStatus === 'saving'
+                        ? 'bg-amber-400 animate-ping'
+                        : linkedFileName
+                        ? 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)]'
+                        : 'bg-emerald-400'
+                    }`}
+                    title={
+                      saveStatus === 'saving'
+                        ? 'Saving updates...'
+                        : linkedFileName
+                        ? `Live mirrored to: ${linkedFileName}`
+                        : 'Saved to local vault'
+                    }
+                  />
                 </div>
                 <span className="text-[8px] sm:text-[9px] font-mono tracking-widest uppercase text-[#C8B3A0] dark:text-white/70 block -mt-0.5 font-bold">
                   SYS_V2 // LOCAL
@@ -198,238 +221,368 @@ export const O2TopNav: React.FC = () => {
 
           {/* Right: Live Disk Save Indicator + Install App + Wallpaper Selector + Theme + Mobile Settings + "O2" Connected Pill Button */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Live Auto-Save & Disk Sync Indicator */}
-            <div className="relative" ref={diskSyncRef}>
-              <button
-                onClick={() => setShowDiskSyncMenu(!showDiskSyncMenu)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono font-bold transition-all border shadow-xs cursor-pointer ${
-                  saveStatus === 'saving'
-                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/50 animate-pulse'
-                    : linkedFileName
-                    ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40 hover:bg-cyan-500/30'
-                    : 'bg-white/10 hover:bg-white/20 text-emerald-300 border-emerald-400/30'
-                }`}
-                title={
-                  saveStatus === 'saving'
-                    ? 'Saving updates...'
-                    : linkedFileName
-                    ? `✓ Auto-saving to local file: ${linkedFileName} (last: ${lastSavedTime})`
-                    : `✓ Stored locally in IndexedDB & localStorage (last: ${lastSavedTime}). Click to link real hard drive file.`
-                }
-              >
-                {saveStatus === 'saving' ? (
-                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0" />
-                ) : (
-                  <span
-                    className={`w-2 h-2 rounded-full shrink-0 ${
-                      linkedFileName
-                        ? 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)]'
-                        : 'bg-emerald-400'
-                    }`}
-                  />
-                )}
+            {/* Desktop-Only Control Suite (Hidden on Mobile < 768px) */}
+            <div className="hidden md:flex items-center gap-1.5 sm:gap-2">
+              {/* Live Auto-Save & Disk Sync Indicator */}
+              <div className="relative" ref={diskSyncRef}>
+                <button
+                  onClick={() => setShowDiskSyncMenu(!showDiskSyncMenu)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono font-bold transition-all border shadow-xs cursor-pointer ${
+                    saveStatus === 'saving'
+                      ? 'bg-amber-500/20 text-amber-200 border-amber-400/50 animate-pulse'
+                      : linkedFileName
+                      ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40 hover:bg-cyan-500/30'
+                      : 'bg-white/10 hover:bg-white/20 text-emerald-300 border-emerald-400/30'
+                  }`}
+                  title={
+                    saveStatus === 'saving'
+                      ? 'Saving updates...'
+                      : linkedFileName
+                      ? `✓ Auto-saving to local file: ${linkedFileName} (last: ${lastSavedTime})`
+                      : `✓ Stored locally in IndexedDB & localStorage (last: ${lastSavedTime}). Click to link real hard drive file.`
+                  }
+                >
+                  {saveStatus === 'saving' ? (
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0" />
+                  ) : (
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        linkedFileName
+                          ? 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)]'
+                          : 'bg-emerald-400'
+                      }`}
+                    />
+                  )}
 
-                <span className="hidden sm:inline">
-                  {saveStatus === 'saving'
-                    ? 'Saving...'
-                    : linkedFileName
-                    ? '✓ Saved to Disk'
-                    : '✓ Saved'}
-                </span>
-
-                {lastSavedTime && saveStatus !== 'saving' && (
-                  <span className="hidden xl:inline text-[10px] font-normal opacity-75">
-                    {lastSavedTime}
+                  <span className="hidden sm:inline">
+                    {saveStatus === 'saving'
+                      ? 'Saving...'
+                      : linkedFileName
+                      ? '✓ Saved to Disk'
+                      : '✓ Saved'}
                   </span>
-                )}
-              </button>
 
-              {/* Live Persistence Dropdown */}
-              {showDiskSyncMenu && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 p-4 bg-stone-900/98 border border-white/20 rounded-2xl shadow-2xl backdrop-blur-2xl z-50 text-xs text-white space-y-3.5 animate-in fade-in zoom-in-95 duration-100">
-                  <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                    <div className="flex items-center gap-2">
-                      <HardDrive className="w-4 h-4 text-cyan-400" />
-                      <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-300">
-                        Persistence Engine
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">
-                      LIVE
+                  {lastSavedTime && saveStatus !== 'saving' && (
+                    <span className="hidden xl:inline text-[10px] font-normal opacity-75">
+                      {lastSavedTime}
                     </span>
-                  </div>
+                  )}
+                </button>
 
-                  <div className="space-y-2 text-stone-300 text-[11px] leading-relaxed">
-                    <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold text-white block">Dual-Layer Zero-Latency Storage</span>
-                        <span className="text-stone-400">
-                          Every edit writes a synchronous snapshot to <code className="text-cyan-300">localStorage</code> (0ms startup) and commits to <code className="text-cyan-300">IndexedDB</code>.
+                {/* Live Persistence Dropdown */}
+                {showDiskSyncMenu && (
+                  <div className="absolute right-0 mt-2 w-80 sm:w-96 p-4 bg-stone-900/98 border border-white/20 rounded-2xl shadow-2xl backdrop-blur-2xl z-50 text-xs text-white space-y-3.5 animate-in fade-in zoom-in-95 duration-100">
+                    <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                      <div className="flex items-center gap-2">
+                        <HardDrive className="w-4 h-4 text-cyan-400" />
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+                          Persistence Engine
                         </span>
                       </div>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">
+                        LIVE
+                      </span>
                     </div>
 
-                    {linkedFileName ? (
-                      <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-400/30 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-cyan-200 flex items-center gap-1.5 text-xs">
-                            <HardDrive className="w-3.5 h-3.5 text-cyan-400" />
-                            Linked: {linkedFileName}
-                          </span>
-                          <span className="text-[10px] text-cyan-300 font-mono">
-                            {lastSavedTime ? `Synced ${lastSavedTime}` : 'Active'}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-stone-300">
-                          Live native disk mirroring active. Every change is automatically written to this file on your PC.
-                        </p>
-                        <div className="flex items-center gap-2 pt-1">
-                          <button
-                            onClick={async () => {
-                              await forceSaveToDisk();
-                            }}
-                            className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold transition-colors cursor-pointer"
-                          >
-                            Sync Now
-                          </button>
-                          <button
-                            onClick={async () => {
-                              await unlinkLocalDiskFile();
-                            }}
-                            className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300 text-[11px] font-bold transition-colors cursor-pointer"
-                          >
-                            Unlink File
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-400/30 space-y-2.5">
+                    <div className="space-y-2 text-stone-300 text-[11px] leading-relaxed">
+                      <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                         <div>
-                          <span className="font-bold text-white block">Link Real PC Hard Drive File</span>
-                          <span className="text-stone-400 text-[10px]">
-                            Directly stream your database to a real <code className="text-cyan-300">daymark-data.json</code> file on your computer hard drive using the native File System Access API.
+                          <span className="font-bold text-white block">Dual-Layer Zero-Latency Storage</span>
+                          <span className="text-stone-400">
+                            Every edit writes a synchronous snapshot to <code className="text-cyan-300">localStorage</code> (0ms startup) and commits to <code className="text-cyan-300">IndexedDB</code>.
                           </span>
                         </div>
-                        {isFileSystemSupported ? (
-                          <button
-                            onClick={async () => {
-                              const success = await linkLocalDiskFile();
-                              if (success) setShowDiskSyncMenu(false);
-                            }}
-                            className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-white font-mono text-[11px] font-black flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
-                          >
-                            <Link2 className="w-3.5 h-3.5" />
-                            <span>🔗 Link Local Hard Drive File (daymark-data.json)</span>
-                          </button>
-                        ) : (
-                          <span className="text-[10px] text-amber-300 block">
-                            File System Access is supported in Chrome, Edge, and Brave on Windows PC.
-                          </span>
-                        )}
                       </div>
+
+                      {linkedFileName ? (
+                        <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-400/30 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-cyan-200 flex items-center gap-1.5 text-xs">
+                              <HardDrive className="w-3.5 h-3.5 text-cyan-400" />
+                              Linked: {linkedFileName}
+                            </span>
+                            <span className="text-[10px] text-cyan-300 font-mono">
+                              {lastSavedTime ? `Synced ${lastSavedTime}` : 'Active'}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-stone-300">
+                            Live native disk mirroring active. Every change is automatically written to this file on your PC.
+                          </p>
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              onClick={async () => {
+                                await forceSaveToDisk();
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold transition-colors cursor-pointer"
+                            >
+                              Sync Now
+                            </button>
+                            <button
+                              onClick={async () => {
+                                await unlinkLocalDiskFile();
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300 text-[11px] font-bold transition-colors cursor-pointer"
+                            >
+                              Unlink File
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-400/30 space-y-2.5">
+                          <div>
+                            <span className="font-bold text-white block">Link Real PC Hard Drive File</span>
+                            <span className="text-stone-400 text-[10px]">
+                              Directly stream your database to a real <code className="text-cyan-300">daymark-data.json</code> file on your computer hard drive using the native File System Access API.
+                            </span>
+                          </div>
+                          {isFileSystemSupported ? (
+                            <button
+                              onClick={async () => {
+                                const success = await linkLocalDiskFile();
+                                if (success) setShowDiskSyncMenu(false);
+                              }}
+                              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-white font-mono text-[11px] font-black flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
+                            >
+                              <Link2 className="w-3.5 h-3.5" />
+                              <span>🔗 Link Local Hard Drive File (daymark-data.json)</span>
+                            </button>
+                          ) : (
+                            <span className="text-[10px] text-amber-300 block">
+                              File System Access is supported in Chrome, Edge, and Brave on Windows PC.
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex justify-between items-center pt-1 border-t border-white/10 text-[10px] text-stone-400">
+                      <span>Last saved: {lastSavedTime || 'Just now'}</span>
+                      <button
+                        onClick={() => {
+                          setShowDiskSyncMenu(false);
+                          setActiveTab('settings');
+                        }}
+                        className="text-cyan-300 hover:underline font-bold"
+                      >
+                        Open Data Vault →
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 1-Click Install App Button (Desktop) */}
+              {!isAppInstalled && (
+                <button
+                  onClick={triggerInstallPWA}
+                  className="p-2 sm:px-2.5 sm:py-1.5 rounded-full bg-gradient-to-r from-indigo-500/25 via-violet-500/25 to-cyan-400/25 hover:from-indigo-500/40 hover:to-cyan-400/40 border border-cyan-400/35 text-cyan-200 flex items-center gap-1.5 text-[11px] font-mono font-bold transition-all shadow-xs cursor-pointer"
+                  title="Install Daymark as standalone Desktop or Mobile App"
+                >
+                  <Download className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                  <span className="hidden lg:inline">Install App</span>
+                </button>
+              )}
+
+              {/* Wallpaper Quick Switcher */}
+              <div className="relative" ref={wallpaperRef}>
+                <button
+                  onClick={() => setShowWallpaperMenu(!showWallpaperMenu)}
+                  className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-[#FAF6F2] dark:bg-white/15 dark:hover:bg-white/25 dark:text-white transition-colors cursor-pointer"
+                  title="Change atmospheric wallpaper"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                </button>
+
+                {showWallpaperMenu && (
+                  <div className="absolute right-0 mt-2 w-48 py-2 bg-stone-900/95 border border-white/20 rounded-2xl shadow-2xl backdrop-blur-2xl z-50 text-xs text-white animate-in fade-in zoom-in-95 duration-100">
+                    <div className="px-3 py-1 font-mono text-[10px] uppercase text-stone-400 font-bold tracking-wider">
+                      Atmospheric Wallpaper
+                    </div>
+                    {WALLPAPER_PRESETS.map((wp) => (
+                      <button
+                        key={wp.id}
+                        onClick={() => handleSelectWallpaper(wp.id)}
+                        className={`w-full text-left px-3 py-1.5 flex items-center justify-between hover:bg-white/10 transition-colors cursor-pointer ${
+                          preferences.wallpaper === wp.id ? 'font-bold text-cyan-300' : 'text-stone-200'
+                        }`}
+                      >
+                        <span>{wp.label}</span>
+                        {preferences.wallpaper === wp.id && <span className="text-[10px]">●</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Theme Switcher */}
+              <button
+                onClick={cycleTheme}
+                className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-[#FAF6F2] dark:bg-white/15 dark:hover:bg-white/25 dark:text-white transition-colors cursor-pointer"
+                title={`Current theme: ${preferences.theme}`}
+              >
+                {preferences.theme === 'light' ? (
+                  <Sun className="w-3.5 h-3.5 text-amber-300" />
+                ) : preferences.theme === 'dark' ? (
+                  <Moon className="w-3.5 h-3.5 text-indigo-300" />
+                ) : (
+                  <Laptop className="w-3.5 h-3.5 text-stone-300 dark:text-stone-200" />
+                )}
+              </button>
+            </div>
+
+            {/* Mobile Controls Drawer Button (< 768px ONLY - Replaces Crammed 6-Button Bar) */}
+            <div className="relative md:hidden" ref={mobileControlsRef}>
+              <button
+                onClick={() => setShowMobileControlsMenu(!showMobileControlsMenu)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-mono font-bold transition-all cursor-pointer ${
+                  showMobileControlsMenu
+                    ? 'bg-gradient-to-r from-indigo-500/30 to-cyan-500/30 border-cyan-400 text-cyan-200 shadow-md'
+                    : 'bg-white/10 hover:bg-white/20 border-white/15 text-[#FAF6F2] dark:text-white'
+                }`}
+                title="System Controls, Theme & Wallpaper"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-300 fill-current" />
+                <span className="text-[11px] font-bold">Controls</span>
+              </button>
+
+              {/* Mobile Controls Clean Glass Popover */}
+              {showMobileControlsMenu && (
+                <div className="absolute right-0 mt-2 w-72 sm:w-80 p-4 bg-stone-900/98 border border-white/20 rounded-2xl shadow-2xl backdrop-blur-2xl z-50 text-xs text-white space-y-3.5 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                      <Zap className="w-3 h-3 text-amber-300 fill-current" />
+                      SYS_CONTROLS // MOBILE
+                    </span>
+                    <button
+                      onClick={() => setShowMobileControlsMenu(false)}
+                      className="text-stone-400 hover:text-white p-1 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* 1. Persistence & Disk Mirror */}
+                  <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[11px] text-stone-200 flex items-center gap-1.5">
+                        <HardDrive className="w-3.5 h-3.5 text-cyan-400" />
+                        Storage & Disk Sync
+                      </span>
+                      <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-bold ${
+                        linkedFileName ? 'bg-cyan-500/20 text-cyan-300' : 'bg-emerald-500/20 text-emerald-300'
+                      }`}>
+                        {linkedFileName ? 'DISK LINKED' : 'LOCAL VAULT'}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-stone-400 leading-tight">
+                      {linkedFileName ? `Auto-syncing to ${linkedFileName}` : 'Zero-latency local IndexedDB archive'}
+                    </p>
+                    {isFileSystemSupported && !linkedFileName && (
+                      <button
+                        onClick={async () => {
+                          const ok = await linkLocalDiskFile();
+                          if (ok) setShowMobileControlsMenu(false);
+                        }}
+                        className="w-full mt-1 py-1.5 px-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-mono text-[10px] font-bold transition-all cursor-pointer"
+                      >
+                        🔗 Link Real PC File
+                      </button>
                     )}
                   </div>
 
-                  <div className="flex justify-between items-center pt-1 border-t border-white/10 text-[10px] text-stone-400">
-                    <span>Last saved: {lastSavedTime || 'Just now'}</span>
+                  {/* 2. Atmospheric Wallpaper Selector */}
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block">
+                      Atmospheric Wallpaper
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {WALLPAPER_PRESETS.map((wp) => (
+                        <button
+                          key={wp.id}
+                          onClick={() => handleSelectWallpaper(wp.id)}
+                          className={`py-1.5 px-2 rounded-xl text-[11px] font-bold text-left border transition-all cursor-pointer ${
+                            preferences.wallpaper === wp.id
+                              ? 'bg-gradient-to-r from-indigo-500/30 to-cyan-500/30 border-cyan-400 text-cyan-200 shadow-xs'
+                              : 'bg-white/5 border-white/10 text-stone-300 hover:bg-white/10'
+                          }`}
+                        >
+                          {wp.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 3. Theme Toggle */}
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block">
+                      Theme
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        { id: 'light', label: 'Light', icon: Sun },
+                        { id: 'dark', label: 'Dark', icon: Moon },
+                        { id: 'system', label: 'System', icon: Laptop },
+                      ].map((t) => {
+                        const Icon = t.icon;
+                        const isSel = preferences.theme === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            onClick={() => updatePreferences({ theme: t.id as any })}
+                            className={`py-1.5 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 border transition-all cursor-pointer ${
+                              isSel
+                                ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                                : 'bg-white/5 border-white/10 text-stone-300 hover:bg-white/10'
+                            }`}
+                          >
+                            <Icon className="w-3 h-3" />
+                            <span>{t.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 4. AI Plan Architect & Settings Navigation */}
+                  <div className="pt-2 border-t border-white/10 space-y-1.5">
                     <button
                       onClick={() => {
-                        setShowDiskSyncMenu(false);
+                        setShowMobileControlsMenu(false);
                         setActiveTab('settings');
                       }}
-                      className="text-cyan-300 hover:underline font-bold"
+                      className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-500 hover:brightness-110 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer"
                     >
-                      Open Data Vault →
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>🤖 AI Plan Architect</span>
                     </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* 1-Click Install App Button (PC & Phone) */}
-            {!isAppInstalled && (
-              <button
-                onClick={triggerInstallPWA}
-                className="p-2 sm:px-2.5 sm:py-1.5 rounded-full bg-gradient-to-r from-indigo-500/25 via-violet-500/25 to-cyan-400/25 hover:from-indigo-500/40 hover:to-cyan-400/40 border border-cyan-400/35 text-cyan-200 flex items-center gap-1.5 text-[11px] font-mono font-bold transition-all shadow-xs"
-                title="Install Daymark as standalone Desktop or Mobile App"
-              >
-                <Download className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                <span className="hidden lg:inline">Install App</span>
-              </button>
-            )}
-
-            {/* Wallpaper Quick Switcher */}
-            <div className="relative" ref={wallpaperRef}>
-              <button
-                onClick={() => setShowWallpaperMenu(!showWallpaperMenu)}
-                className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-[#FAF6F2] dark:bg-white/15 dark:hover:bg-white/25 dark:text-white transition-colors"
-                title="Change atmospheric wallpaper"
-              >
-                <ImageIcon className="w-3.5 h-3.5" />
-              </button>
-
-              {showWallpaperMenu && (
-                <div className="absolute right-0 mt-2 w-48 py-2 bg-stone-900/95 border border-white/20 rounded-2xl shadow-2xl backdrop-blur-2xl z-50 text-xs text-white animate-in fade-in zoom-in-95 duration-100">
-                  <div className="px-3 py-1 font-mono text-[10px] uppercase text-stone-400 font-bold tracking-wider">
-                    Atmospheric Wallpaper
-                  </div>
-                  {WALLPAPER_PRESETS.map((wp) => (
                     <button
-                      key={wp.id}
-                      onClick={() => handleSelectWallpaper(wp.id)}
-                      className={`w-full text-left px-3 py-1.5 flex items-center justify-between hover:bg-white/10 transition-colors ${
-                        preferences.wallpaper === wp.id ? 'font-bold text-cyan-300' : 'text-stone-200'
-                      }`}
+                      onClick={() => {
+                        setShowMobileControlsMenu(false);
+                        setActiveTab('settings');
+                      }}
+                      className="w-full py-1.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-stone-300 hover:text-white font-bold text-xs flex items-center justify-center gap-2 border border-white/10 cursor-pointer"
                     >
-                      <span>{wp.label}</span>
-                      {preferences.wallpaper === wp.id && <span className="text-[10px]">●</span>}
+                      <Sliders className="w-3.5 h-3.5" />
+                      <span>Data Vault & Settings</span>
                     </button>
-                  ))}
+                  </div>
                 </div>
               )}
             </div>
-
-            {/* Theme Switcher */}
-            <button
-              onClick={cycleTheme}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-[#FAF6F2] dark:bg-white/15 dark:hover:bg-white/25 dark:text-white transition-colors"
-              title={`Current theme: ${preferences.theme}`}
-            >
-              {preferences.theme === 'light' ? (
-                <Sun className="w-3.5 h-3.5 text-amber-300" />
-              ) : preferences.theme === 'dark' ? (
-                <Moon className="w-3.5 h-3.5 text-indigo-300" />
-              ) : (
-                <Laptop className="w-3.5 h-3.5 text-stone-300 dark:text-stone-200" />
-              )}
-            </button>
-
-            {/* Mobile Settings Quick Button (< 768px) */}
-            <button
-              onClick={() => setActiveTab('settings')}
-              className={`md:hidden p-2 rounded-full transition-colors ${
-                activeTab === 'settings'
-                  ? 'bg-[#F5EFEA] text-[#181412] dark:bg-white dark:text-stone-950 shadow-sm'
-                  : 'bg-white/10 hover:bg-white/20 text-[#FAF6F2] dark:bg-white/15 dark:text-white'
-              }`}
-              title="Settings & Data Vault"
-            >
-              <Sliders className="w-3.5 h-3.5" />
-            </button>
 
             {/* Signature "O2" Connected Pill+Circle Button */}
             <div className="relative" ref={quickAddRef}>
               <div className="inline-flex items-center bg-[#F5EFEA] text-[#181412] dark:bg-white/95 dark:text-stone-950 rounded-full p-0.5 shadow-lg hover:shadow-xl transition-all group">
                 <button
                   onClick={() => setShowQuickAddMenu(!showQuickAddMenu)}
-                  className="px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-black tracking-tight text-[#181412] dark:text-stone-950 hover:opacity-85 transition-opacity whitespace-nowrap"
+                  className="px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-black tracking-tight text-[#181412] dark:text-stone-950 hover:opacity-85 transition-opacity whitespace-nowrap cursor-pointer"
                 >
                   Quick Add
                 </button>
                 <button
                   onClick={() => setShowQuickAddMenu(!showQuickAddMenu)}
-                  className="w-7 h-7 rounded-full bg-[#181412] text-[#F5EFEA] dark:bg-stone-950 dark:text-white flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
+                  className="w-7 h-7 rounded-full bg-[#181412] text-[#F5EFEA] dark:bg-stone-950 dark:text-white flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
                   title="Open creation options"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[3]" />
@@ -444,7 +597,7 @@ export const O2TopNav: React.FC = () => {
                       setShowQuickAddMenu(false);
                       openActivityModal();
                     }}
-                    className="w-full text-left px-4 py-2.5 flex items-center gap-2.5 hover:bg-white/10 transition-colors"
+                    className="w-full text-left px-4 py-2.5 flex items-center gap-2.5 hover:bg-white/10 transition-colors cursor-pointer"
                   >
                     <div className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center">
                       <Clock className="w-3.5 h-3.5" />
@@ -459,7 +612,7 @@ export const O2TopNav: React.FC = () => {
                       setShowQuickAddMenu(false);
                       openTaskModal();
                     }}
-                    className="w-full text-left px-4 py-2.5 flex items-center gap-2.5 hover:bg-white/10 transition-colors"
+                    className="w-full text-left px-4 py-2.5 flex items-center gap-2.5 hover:bg-white/10 transition-colors cursor-pointer"
                   >
                     <div className="w-6 h-6 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center">
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -479,7 +632,7 @@ export const O2TopNav: React.FC = () => {
       {/* FLOATING BOTTOM SMOKED-GLASS NAVIGATION DOCK ON MOBILE (< 768px) */}
       <nav
         aria-label="Mobile Navigation Dock"
-        className="fixed bottom-3 inset-x-3 z-50 h-16 rounded-2xl bg-[#181615]/95 border border-white/15 shadow-2xl flex md:hidden items-center justify-around px-2 backdrop-blur-2xl"
+        className="fixed bottom-2 inset-x-2 z-50 h-14 rounded-2xl bg-[#181615]/95 border border-white/15 shadow-2xl flex md:hidden items-center justify-around px-1 backdrop-blur-2xl"
       >
         {MOBILE_DOCK_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -488,9 +641,9 @@ export const O2TopNav: React.FC = () => {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`relative flex flex-col items-center justify-center gap-1 py-1.5 px-2.5 rounded-xl transition-all ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1 px-1.5 rounded-xl transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-white/95 text-[#181412] shadow-md scale-[1.03]'
+                  ? 'bg-white/95 text-[#181412] shadow-md scale-[1.02]'
                   : 'text-stone-300 hover:text-white active:scale-95'
               }`}
             >
@@ -502,7 +655,7 @@ export const O2TopNav: React.FC = () => {
                 />
                 {item.badgeKey === 'tasks' && pendingTasksCount > 0 && (
                   <span
-                    className={`absolute -top-1.5 -right-2.5 text-[9px] font-mono font-black px-1 rounded-full leading-tight ${
+                    className={`absolute -top-1.5 -right-2.5 text-[8px] font-mono font-black px-1 rounded-full leading-tight ${
                       isActive
                         ? 'bg-[#181412] text-white'
                         : 'bg-indigo-500 text-white'

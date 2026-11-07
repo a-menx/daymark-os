@@ -1,5 +1,8 @@
 import {
   Activity,
+  ActivityCategory,
+  BackingShape,
+  DaymarkAISystemSpec,
   DaymarkBackup,
   DayNote,
   Goal,
@@ -7,12 +10,129 @@ import {
   HabitLog,
   Idea,
   Milestone,
+  Priority,
   Project,
   Task,
+  TaskStatus,
   UserPreferences,
   WeeklyReview,
 } from '../types';
-import { getMondayOfWeek, getTodayDateString, shiftDate } from '../utils/dateUtils';
+import { getMondayOfWeek, getTodayDateString, shiftDate, timeToMinutes } from '../utils/dateUtils';
+
+export const VALID_CATEGORIES: ActivityCategory[] = [
+  'University',
+  'Work',
+  'Shift',
+  'Business',
+  'Health',
+  'Faith',
+  'Personal',
+  'Other',
+];
+
+export const VALID_PRIORITIES: Priority[] = ['high', 'medium', 'low', 'none'];
+
+export const VALID_TASK_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done', 'cancelled'];
+
+export const VALID_STICKER_SHAPES: BackingShape[] = [
+  'blob-round',
+  'blob-organic',
+  'blob-tall',
+  'blob-scalloped',
+  'blob-wave',
+  'squircle',
+  'pill',
+  'starburst',
+];
+
+export const VALID_STICKER_COLORS: string[] = [
+  'mint',
+  'butter',
+  'lavender',
+  'peach',
+  'sky',
+  'bubblegum',
+  'lime',
+  'coral',
+  'cyan',
+  'rose',
+];
+
+export const VALID_STICKER_ICONS: string[] = [
+  'moon-star',
+  'sparkle',
+  'coffee-cup',
+  'boba-drink',
+  'pizza-slice',
+  'bar-chart',
+  'banknote',
+  'piggy-bank',
+  'credit-card',
+  'diamond',
+  'bullet-list',
+  'pad-pencil',
+  'monitor',
+  'smartphone',
+  'headphones',
+  'camera',
+  'rocket',
+  'lightning',
+  'dumbbell',
+  'book-open',
+  'graduation-cap',
+  'clapperboard',
+  'feather',
+  'target',
+  'hourglass',
+  'trophy',
+  'car',
+  'heart-puffy',
+  'sprout-plant',
+  'sun-smile',
+  'bell-ding',
+  'shield-badge',
+  'flame',
+  'repeat',
+];
+
+export function buildAISystemSpec(
+  goals: Goal[] = [],
+  projects: Project[] = [],
+  weekStart?: string
+): DaymarkAISystemSpec {
+  const today = getTodayDateString();
+  const currentWeekStart = weekStart || getMondayOfWeek(today);
+  const currentWeekEnd = shiftDate(currentWeekStart, 6);
+
+  return {
+    version: '2.0-ai-architect',
+    purpose:
+      'Daymark is a local-first tactile life operating system. This specification allows any external LLM (Gemini, Claude, ChatGPT) to parse existing user routines, tasks, habits, goals, and projects, and generate coherent schedule modifications or routine packs without corrupting data.',
+    allowedEnums: {
+      categories: VALID_CATEGORIES,
+      priorities: VALID_PRIORITIES,
+      taskStatuses: VALID_TASK_STATUSES,
+      stickerShapes: VALID_STICKER_SHAPES,
+      stickerColors: VALID_STICKER_COLORS,
+      stickerIcons: VALID_STICKER_ICONS,
+      timeFormat: 'HH:mm (24h format, e.g., "07:30", "14:15")',
+      dateFormat: 'YYYY-MM-DD (e.g., "2026-11-07")',
+    },
+    activeContextSummary: {
+      currentWeekStart,
+      currentWeekEnd,
+      today,
+      activeGoals: goals
+        .filter((g) => !g.archived)
+        .map((g) => ({ id: g.id, title: g.title, category: g.category })),
+      activeProjects: projects
+        .filter((p) => p.status === 'active')
+        .map((p) => ({ id: p.id, title: p.title, status: p.status, goalId: p.goalId })),
+    },
+    instructionsForAI:
+      'When generating new activities or tasks, connect them to existing goalId and projectId where appropriate. Provide valid IDs (e.g. act_ai_..., task_ai_...). Ensure startTime and endTime are valid 24h format (HH:mm) and plannedDurationMinutes matches the duration. Category and sticker properties must adhere strictly to allowedEnums. Output ONLY valid JSON containing a top-level "data" object (or root object) with arrays: activities, tasks, habits, goals, projects, dayNotes.',
+  };
+}
 
 const DB_NAME = 'DaymarkDB';
 const DB_VERSION = 2;
@@ -369,6 +489,42 @@ class StorageService {
     });
   }
 
+  private async putManyInStore<T extends { id?: string; key?: string }>(storeName: string, items: T[]): Promise<void> {
+    if (!items || items.length === 0) return;
+    setDaymarkInitialized();
+    await this.ensureDB();
+    if (!this.storeDataCache[storeName]) {
+      this.storeDataCache[storeName] = await this.getAllFromStore<T>(storeName);
+    }
+    const currentList = this.storeDataCache[storeName];
+    for (const item of items) {
+      const key = (item as any).id ?? (item as any).key;
+      const index = currentList.findIndex((i: any) => (i.id ?? i.key) === key);
+      if (index >= 0) {
+        currentList[index] = item;
+      } else {
+        currentList.push(item);
+      }
+    }
+    this.scheduleLocalStorageSync(storeName, currentList);
+
+    if (!this.db) return;
+
+    return new Promise((resolve) => {
+      try {
+        const tx = this.db!.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        for (const item of items) {
+          store.put(item);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  }
+
   private async deleteFromStore(storeName: string, id: string): Promise<void> {
     setDaymarkInitialized();
     await this.ensureDB();
@@ -423,6 +579,10 @@ class StorageService {
 
   async saveActivity(activity: Activity): Promise<void> {
     return this.putInStore('activities', activity);
+  }
+
+  async saveActivities(activities: Activity[]): Promise<void> {
+    return this.putManyInStore('activities', activities);
   }
 
   async deleteActivity(id: string): Promise<void> {
@@ -581,7 +741,7 @@ class StorageService {
   }
 
   // --- Backup & Restore ---
-  async exportBackup(): Promise<DaymarkBackup> {
+  async exportBackup(weekStart?: string): Promise<DaymarkBackup> {
     const [
       activities,
       tasks,
@@ -608,9 +768,12 @@ class StorageService {
       this.getPreferences(),
     ]);
 
+    const _aiSystemSpec = buildAISystemSpec(goals, projects, weekStart);
+
     return {
       version: 1,
       exportedAt: new Date().toISOString(),
+      _aiSystemSpec,
       data: {
         activities,
         tasks,
@@ -1399,3 +1562,243 @@ A silent measure of steady grace.`,
 }
 
 export const storage = new StorageService();
+
+export async function generateAIPromptWithState(weekStart?: string): Promise<string> {
+  const backup = await storage.exportBackup(weekStart);
+  const spec = backup._aiSystemSpec!;
+
+  return `# Daymark AI Life Architect Protocol v2.0
+You are Daymark's AI Plan Architect. Daymark is a high-craft local-first daily life operating system.
+Below is my current schedule, goals, projects, and schema in JSON format.
+
+### YOUR OBJECTIVE:
+1. Review my current week schedule (${spec.activeContextSummary.currentWeekStart} to ${spec.activeContextSummary.currentWeekEnd}), goals, and projects.
+2. Formulate or update the schedule according to my instructions (e.g., adding study blocks, workout routines, prayer times, work shifts, or project sprints).
+3. Connect any new activities or tasks to my active goalId / projectId whenever relevant.
+4. Return ONLY valid JSON formatted according to the Daymark schema. Do not wrap in conversational chat outside the JSON block so I can import it cleanly.
+
+### Daymark System Rules & Allowed Values:
+- Categories: ${spec.allowedEnums.categories.join(', ')}
+- Priorities: ${spec.allowedEnums.priorities.join(', ')}
+- Times: 24h format "HH:mm" (e.g. "09:00", "14:30")
+- Dates: "YYYY-MM-DD"
+- Sticker shapes: ${spec.allowedEnums.stickerShapes.join(', ')}
+- Sticker colors: ${spec.allowedEnums.stickerColors.join(', ')}
+- Sticker icons: ${spec.allowedEnums.stickerIcons.slice(0, 15).join(', ')}, etc.
+- Always ensure plannedDurationMinutes = (endTime - startTime in minutes).
+
+### CURRENT DAYMARK STATE & CONTEXT:
+\`\`\`json
+${JSON.stringify(backup, null, 2)}
+\`\`\`
+
+---
+*Now please formulate my schedule based on the following request:*`;
+}
+
+export function sanitizeAndValidateAIPlan(
+  rawInput: string | any,
+  existingData?: DaymarkBackup['data']
+): {
+  success: boolean;
+  data?: DaymarkBackup['data'];
+  stats?: {
+    activities: number;
+    tasks: number;
+    habits: number;
+    goals: number;
+    projects: number;
+  };
+  error?: string;
+} {
+  try {
+    let parsed: any = rawInput;
+    if (typeof rawInput === 'string') {
+      let cleaned = rawInput.trim();
+      // Remove markdown code fences ```json ... ``` if present
+      cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace >= 0 && lastBrace > firstBrace) {
+        cleaned = cleaned.substring(firstBrace, lastBrace + 1);
+      }
+      parsed = JSON.parse(cleaned);
+    }
+
+    if (!parsed || typeof parsed !== 'object') {
+      return { success: false, error: 'Input is not a valid JSON object.' };
+    }
+
+    const payload = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+    const today = getTodayDateString();
+
+    // Sanitize Activities
+    const sanitizedActivities: Activity[] = [];
+    if (Array.isArray(payload.activities)) {
+      for (const raw of payload.activities) {
+        if (!raw || typeof raw !== 'object') continue;
+        const rawDate = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : today;
+        const rawStart = typeof raw.startTime === 'string' && /^\d{1,2}:\d{2}$/.test(raw.startTime)
+          ? raw.startTime.padStart(5, '0')
+          : '09:00';
+        const rawEnd = typeof raw.endTime === 'string' && /^\d{1,2}:\d{2}$/.test(raw.endTime)
+          ? raw.endTime.padStart(5, '0')
+          : '10:00';
+
+        const startMin = timeToMinutes(rawStart);
+        const endMin = timeToMinutes(rawEnd);
+        const durationMin = typeof raw.plannedDurationMinutes === 'number' && raw.plannedDurationMinutes > 0
+          ? raw.plannedDurationMinutes
+          : Math.max(15, endMin - startMin > 0 ? endMin - startMin : 60);
+
+        const category: ActivityCategory = VALID_CATEGORIES.includes(raw.category) ? raw.category : 'Personal';
+        const stickerShape: BackingShape = VALID_STICKER_SHAPES.includes(raw.stickerShape) ? raw.stickerShape : 'blob-round';
+        const stickerColor = VALID_STICKER_COLORS.includes(raw.stickerColor) ? raw.stickerColor : 'mint';
+        const stickerIcon = VALID_STICKER_ICONS.includes(raw.stickerIcon) ? raw.stickerIcon : 'sparkle';
+
+        sanitizedActivities.push({
+          id: typeof raw.id === 'string' && raw.id.trim()
+            ? raw.id.trim()
+            : `act_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          title: typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : 'Scheduled Activity',
+          description: typeof raw.description === 'string' ? raw.description : undefined,
+          date: rawDate,
+          startTime: rawStart,
+          endTime: rawEnd,
+          plannedDurationMinutes: durationMin,
+          actualDurationMinutes: typeof raw.actualDurationMinutes === 'number' ? raw.actualDurationMinutes : undefined,
+          category,
+          completed: Boolean(raw.completed),
+          isUrgent: Boolean(raw.isUrgent),
+          isStandingRoutine: Boolean(raw.isStandingRoutine),
+          goalId: typeof raw.goalId === 'string' && raw.goalId.trim() ? raw.goalId.trim() : undefined,
+          projectId: typeof raw.projectId === 'string' && raw.projectId.trim() ? raw.projectId.trim() : undefined,
+          taskId: typeof raw.taskId === 'string' && raw.taskId.trim() ? raw.taskId.trim() : undefined,
+          stickerShape,
+          stickerColor,
+          stickerIcon,
+        });
+      }
+    }
+
+    // Sanitize Tasks
+    const sanitizedTasks: Task[] = [];
+    if (Array.isArray(payload.tasks)) {
+      for (const raw of payload.tasks) {
+        if (!raw || typeof raw !== 'object') continue;
+        const priority: Priority = VALID_PRIORITIES.includes(raw.priority) ? raw.priority : 'medium';
+        const status: TaskStatus = VALID_TASK_STATUSES.includes(raw.status) ? raw.status : 'todo';
+        const subtasks = Array.isArray(raw.subtasks)
+          ? raw.subtasks.map((st: any, idx: number) => ({
+              id: typeof st.id === 'string' ? st.id : `sub_${idx}_${Date.now()}`,
+              title: typeof st.title === 'string' ? st.title : 'Subtask',
+              completed: Boolean(st.completed),
+            }))
+          : [];
+
+        sanitizedTasks.push({
+          id: typeof raw.id === 'string' && raw.id.trim()
+            ? raw.id.trim()
+            : `tsk_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          title: typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : 'New Task',
+          details: typeof raw.details === 'string' ? raw.details : undefined,
+          priority,
+          category: typeof raw.category === 'string' ? raw.category : 'General',
+          status,
+          dueDate: typeof raw.dueDate === 'string' ? raw.dueDate : undefined,
+          scheduledDate: typeof raw.scheduledDate === 'string' ? raw.scheduledDate : undefined,
+          scheduledTime: typeof raw.scheduledTime === 'string' ? raw.scheduledTime : undefined,
+          estimatedDurationMinutes: typeof raw.estimatedDurationMinutes === 'number' ? raw.estimatedDurationMinutes : undefined,
+          subtasks,
+          notes: typeof raw.notes === 'string' ? raw.notes : undefined,
+          goalId: typeof raw.goalId === 'string' ? raw.goalId : undefined,
+          projectId: typeof raw.projectId === 'string' ? raw.projectId : undefined,
+          createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+          isUrgent: Boolean(raw.isUrgent),
+          isStandingRoutine: Boolean(raw.isStandingRoutine),
+        });
+      }
+    }
+
+    // Sanitize Habits
+    const sanitizedHabits: Habit[] = [];
+    if (Array.isArray(payload.habits)) {
+      for (const raw of payload.habits) {
+        if (!raw || typeof raw !== 'object') continue;
+        sanitizedHabits.push({
+          id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `hbt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          title: typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : 'Habit',
+          category: typeof raw.category === 'string' ? raw.category : 'Personal',
+          frequency: raw.frequency === 'weekdays' || raw.frequency === 'custom' ? raw.frequency : 'daily',
+          customDays: Array.isArray(raw.customDays) ? raw.customDays : undefined,
+          target: typeof raw.target === 'string' ? raw.target : undefined,
+          archived: Boolean(raw.archived),
+          createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+        });
+      }
+    }
+
+    // Sanitize Goals
+    const sanitizedGoals: Goal[] = [];
+    if (Array.isArray(payload.goals)) {
+      for (const raw of payload.goals) {
+        if (!raw || typeof raw !== 'object') continue;
+        sanitizedGoals.push({
+          id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `goal_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          title: typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : 'Goal',
+          description: typeof raw.description === 'string' ? raw.description : undefined,
+          category: typeof raw.category === 'string' ? raw.category : 'Personal',
+          targetDate: typeof raw.targetDate === 'string' ? raw.targetDate : undefined,
+          progressType: raw.progressType === 'numeric' || raw.progressType === 'manual' ? raw.progressType : 'milestone',
+          manualProgress: typeof raw.manualProgress === 'number' ? raw.manualProgress : 0,
+        });
+      }
+    }
+
+    // Sanitize Projects
+    const sanitizedProjects: Project[] = [];
+    if (Array.isArray(payload.projects)) {
+      for (const raw of payload.projects) {
+        if (!raw || typeof raw !== 'object') continue;
+        sanitizedProjects.push({
+          id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `proj_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          title: typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : 'Project',
+          description: typeof raw.description === 'string' ? raw.description : undefined,
+          status: raw.status === 'paused' || raw.status === 'completed' ? raw.status : 'active',
+          targetDate: typeof raw.targetDate === 'string' ? raw.targetDate : undefined,
+          goalId: typeof raw.goalId === 'string' ? raw.goalId : undefined,
+        });
+      }
+    }
+
+    const finalData: DaymarkBackup['data'] = {
+      activities: sanitizedActivities.length > 0 || !existingData ? sanitizedActivities : existingData.activities,
+      tasks: sanitizedTasks.length > 0 || !existingData ? sanitizedTasks : existingData.tasks,
+      habits: sanitizedHabits.length > 0 || !existingData ? sanitizedHabits : existingData.habits,
+      habitLogs: Array.isArray(payload.habitLogs) ? payload.habitLogs : (existingData?.habitLogs || []),
+      goals: sanitizedGoals.length > 0 || !existingData ? sanitizedGoals : existingData.goals,
+      milestones: Array.isArray(payload.milestones) ? payload.milestones : (existingData?.milestones || []),
+      projects: sanitizedProjects.length > 0 || !existingData ? sanitizedProjects : existingData.projects,
+      ideas: Array.isArray(payload.ideas) ? payload.ideas : (existingData?.ideas || []),
+      dayNotes: Array.isArray(payload.dayNotes) ? payload.dayNotes : (existingData?.dayNotes || []),
+      weeklyReviews: Array.isArray(payload.weeklyReviews) ? payload.weeklyReviews : (existingData?.weeklyReviews || []),
+      preferences: payload.preferences && typeof payload.preferences === 'object'
+        ? { ...DEFAULT_PREFERENCES, ...payload.preferences }
+        : (existingData?.preferences || DEFAULT_PREFERENCES),
+    };
+
+    return {
+      success: true,
+      data: finalData,
+      stats: {
+        activities: sanitizedActivities.length,
+        tasks: sanitizedTasks.length,
+        habits: sanitizedHabits.length,
+        goals: sanitizedGoals.length,
+        projects: sanitizedProjects.length,
+      },
+    };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to parse AI JSON.' };
+  }
+}

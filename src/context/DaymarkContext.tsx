@@ -69,6 +69,7 @@ interface DaymarkContextValue {
   // Actions
   refreshData: () => Promise<void>;
   saveActivity: (activity: Activity) => Promise<void>;
+  saveActivities: (newActivities: Activity[]) => Promise<void>;
   deleteActivity: (id: string, singleDateOnly?: string) => Promise<void>;
   toggleActivityComplete: (id: string, date?: string) => Promise<void>;
   excludeRoutineDate: (id: string, dateToExclude: string) => Promise<void>;
@@ -452,6 +453,12 @@ export const DaymarkProvider: React.FC<{ children: React.ReactNode }> = ({ child
     await refreshData();
   };
 
+  const saveActivities = async (newActivities: Activity[]) => {
+    storage.setInitialized();
+    await storage.saveActivities(newActivities);
+    await refreshData();
+  };
+
   const deleteActivity = async (id: string, singleDateOnly?: string) => {
     storage.setInitialized();
     if (singleDateOnly) {
@@ -729,6 +736,7 @@ export const DaymarkProvider: React.FC<{ children: React.ReactNode }> = ({ child
     forceSaveToDisk: handleForceSaveToDisk,
     refreshData,
     saveActivity,
+    saveActivities,
     deleteActivity,
     toggleActivityComplete,
     excludeRoutineDate,

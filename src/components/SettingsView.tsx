@@ -1,6 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useDaymark } from '../context/DaymarkContext';
-import { storage } from '../services/storage';
+import { generateAIPromptWithState, sanitizeAndValidateAIPlan, storage } from '../services/storage';
 import { DaymarkBackup } from '../types';
 import {
   Sliders,
@@ -20,6 +20,10 @@ import {
   Zap,
   HardDrive,
   Link2,
+  Copy,
+  Sparkles,
+  X,
+  FileCode,
 } from 'lucide-react';
 
 export const SettingsView: React.FC = () => {
@@ -45,17 +49,90 @@ export const SettingsView: React.FC = () => {
     forceSaveToDisk,
     isFileSystemSupported,
     lastSavedTime,
+    currentWeekMonday,
   } = useDaymark();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const aiFileInputRef = useRef<HTMLInputElement>(null);
   const [importStatus, setImportStatus] = useState<{ message: string; isError?: boolean } | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [pendingBackup, setPendingBackup] = useState<DaymarkBackup | null>(null);
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
 
-  // Export JSON Backup
+  // AI Plan Architect State
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [aiInputText, setAiInputText] = useState('');
+  const [aiImportMode, setAiImportMode] = useState<'merge' | 'replace'>('merge');
+  const [aiImportError, setAiImportError] = useState<string | null>(null);
+
+  // 1-Click Copy AI Prompt + JSON
+  const handleCopyAIPrompt = async () => {
+    try {
+      const fullPrompt = await generateAIPromptWithState(currentWeekMonday);
+      await navigator.clipboard.writeText(fullPrompt);
+      setCopiedPrompt(true);
+      setImportStatus({
+        message: '✓ Ready-to-paste AI Prompt + full Daymark JSON copied to clipboard! Paste into Claude, Gemini, or ChatGPT.',
+      });
+      setTimeout(() => setCopiedPrompt(false), 3500);
+      setTimeout(() => setImportStatus(null), 5000);
+    } catch (err: any) {
+      setImportStatus({ message: 'Clipboard write failed: ' + err.message, isError: true });
+    }
+  };
+
+  // Live validation of raw pasted AI text
+  const aiValidation = useMemo(() => {
+    if (!aiInputText.trim()) return null;
+    return sanitizeAndValidateAIPlan(aiInputText);
+  }, [aiInputText]);
+
+  // Handle file select for AI Import
+  const handleAiFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = event.target?.result as string;
+      setAiInputText(content);
+    };
+    reader.readAsText(file);
+  };
+
+  // Execute AI Plan Smart Merge
+  const handleApplyAIPlan = async () => {
+    if (!aiValidation?.success || !aiValidation.data) {
+      setAiImportError(aiValidation?.error || 'Invalid plan data.');
+      return;
+    }
+
+    const res = await storage.restoreBackup(
+      {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: aiValidation.data,
+      },
+      aiImportMode
+    );
+
+    if (res.success) {
+      await refreshData();
+      setAiModalOpen(false);
+      setAiInputText('');
+      setImportStatus({
+        message: `✓ Successfully applied AI Plan with ${aiImportMode === 'merge' ? 'Smart Merge' : 'Full Replace'}! (${aiValidation.stats?.activities || 0} activities, ${aiValidation.stats?.tasks || 0} tasks)`,
+      });
+      setTimeout(() => setImportStatus(null), 5000);
+    } else {
+      setAiImportError(res.error || 'Failed to apply AI Plan.');
+    }
+  };
+
+  // Export JSON Backup (with _aiSystemSpec)
   const handleExportBackup = async () => {
-    const backup = await storage.exportBackup();
+    const backup = await storage.exportBackup(currentWeekMonday);
     const jsonStr = JSON.stringify(backup, null, 2);
     const blob = new Blob([jsonStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -120,6 +197,77 @@ export const SettingsView: React.FC = () => {
         </p>
       </div>
 
+      {/* 🤖 AI Plan Architect (Export -> AI -> Import) Card */}
+      <div id="ai-plan-architect" className="p-5 sm:p-6 rounded-3xl border border-indigo-400/40 dark:border-cyan-400/35 bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-cyan-500/10 dark:bg-[#181615]/95 shadow-xl space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-gradient-to-r from-indigo-500/20 to-cyan-500/20 text-indigo-700 dark:text-cyan-300 border border-cyan-400/40">
+                OBSIDIAN-STYLE JSON PROTOCOL // AI ARCHITECT
+              </span>
+              <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
+                SELF-DOCUMENTING
+              </span>
+            </div>
+            <h3 className="text-base sm:text-lg font-black text-[#1A1614] dark:text-white flex items-center gap-2 pt-0.5">
+              <Sparkles className="w-5 h-5 text-cyan-500 dark:text-cyan-400" />
+              <span>AI Plan Architect (Export → AI Chat → Smart Merge)</span>
+            </h3>
+            <p className="text-xs text-[#5C4D42] dark:text-stone-300 leading-relaxed max-w-2xl">
+              Use Gemini, Claude, or ChatGPT to generate, balance, or overhaul your weekly schedule! Copy your current state with self-documenting schema (<code className="text-indigo-600 dark:text-cyan-300 font-mono">_aiSystemSpec</code>) into any AI chat on PC or Phone, then paste the AI's JSON back here for a verified Smart Merge.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap sm:flex-col items-stretch sm:items-end gap-2.5 shrink-0">
+            {/* Button 1: Copy AI Prompt + JSON */}
+            <button
+              type="button"
+              onClick={handleCopyAIPrompt}
+              className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-500 hover:brightness-110 text-white text-xs font-extrabold shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+            >
+              {copiedPrompt ? (
+                <>
+                  <Check className="w-4 h-4 text-emerald-300 stroke-[3]" />
+                  <span>✓ Copied Context & Prompt!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4 text-white" />
+                  <span>📋 Copy Context + AI Prompt to Clipboard</span>
+                </>
+              )}
+            </button>
+
+            {/* Button 2: Paste or Import AI JSON */}
+            <button
+              type="button"
+              onClick={() => {
+                setAiModalOpen(true);
+                setAiInputText('');
+                setAiImportError(null);
+              }}
+              className="px-4 py-2.5 rounded-2xl border border-indigo-400/40 dark:border-cyan-400/40 bg-white/80 dark:bg-white/10 hover:bg-white dark:hover:bg-white/15 text-[#1A1614] dark:text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+            >
+              <Upload className="w-4 h-4 text-cyan-500 dark:text-cyan-300" />
+              <span>📥 Paste or Import AI JSON (Smart Merge)</span>
+            </button>
+          </div>
+        </div>
+
+        {importStatus && (
+          <div
+            className={`p-3 rounded-xl text-xs flex items-center gap-2 animate-in fade-in duration-150 ${
+              importStatus.isError
+                ? 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-800 dark:text-rose-200'
+                : 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 text-emerald-800 dark:text-emerald-200'
+            }`}
+          >
+            {importStatus.isError ? <AlertTriangle className="w-4 h-4 shrink-0" /> : <Check className="w-4 h-4 shrink-0" />}
+            <span className="font-semibold">{importStatus.message}</span>
+          </div>
+        )}
+      </div>
+
       {/* App Installation & Device Access (Standalone Desktop & Phone PWA) */}
       <div className="p-5 sm:p-6 rounded-3xl border border-indigo-400/30 dark:border-cyan-400/25 bg-[#FAF6F2] dark:bg-[#1a1918]/90 shadow-lg space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -159,7 +307,7 @@ export const SettingsView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsInstallModalOpen(true)}
-              className="text-[11px] font-mono font-bold text-indigo-600 dark:text-cyan-300 hover:underline flex items-center justify-center gap-1"
+              className="text-[11px] font-mono font-bold text-indigo-600 dark:text-cyan-300 hover:underline flex items-center justify-center gap-1 cursor-pointer"
             >
               <Smartphone className="w-3 h-3" />
               <span>View PC & Phone 2-Click Setup Guide</span>
@@ -178,7 +326,7 @@ export const SettingsView: React.FC = () => {
         <div className="grid grid-cols-3 gap-3 max-w-md">
           <button
             onClick={() => updatePreferences({ theme: 'light' })}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
               preferences.theme === 'light'
                 ? 'border-[#615CFA] bg-indigo-50 text-[#615CFA] shadow-xs'
                 : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-slate-300'
@@ -190,7 +338,7 @@ export const SettingsView: React.FC = () => {
 
           <button
             onClick={() => updatePreferences({ theme: 'dark' })}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
               preferences.theme === 'dark'
                 ? 'border-[#615CFA] bg-indigo-950/40 text-[#615CFA] shadow-xs'
                 : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-slate-700'
@@ -202,7 +350,7 @@ export const SettingsView: React.FC = () => {
 
           <button
             onClick={() => updatePreferences({ theme: 'system' })}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
               preferences.theme === 'system'
                 ? 'border-[#615CFA] bg-indigo-50 dark:bg-indigo-950/40 text-[#615CFA] shadow-xs'
                 : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-slate-300'
@@ -233,7 +381,7 @@ export const SettingsView: React.FC = () => {
             <button
               key={wp.id}
               onClick={() => updatePreferences({ wallpaper: wp.id as any })}
-              className={`p-3 rounded-xl border text-left transition-all ${
+              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                 (preferences.wallpaper || 'desert') === wp.id
                   ? 'border-[#615CFA] bg-indigo-50/60 dark:bg-indigo-950/40 ring-1 ring-[#615CFA]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)]/50 hover:border-slate-400'
@@ -357,7 +505,7 @@ export const SettingsView: React.FC = () => {
 
         {/* Real Hard Drive Live File Mirroring */}
         <div className="p-4 rounded-2xl bg-indigo-50/60 dark:bg-white/[0.03] border border-indigo-200/60 dark:border-white/10 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:center justify-between gap-2">
             <div className="flex items-center gap-2">
               <HardDrive className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
               <span className="font-bold text-xs text-[#1A1614] dark:text-white">
@@ -498,30 +646,17 @@ export const SettingsView: React.FC = () => {
             <div className="flex gap-2 pt-2">
               <button
                 onClick={handleExecuteRestore}
-                className="px-4 py-1.5 text-xs font-semibold text-white btn-glow-primary rounded-lg shadow-xs"
+                className="px-4 py-1.5 text-xs font-semibold text-white btn-glow-primary rounded-lg shadow-xs cursor-pointer"
               >
                 Confirm Restore
               </button>
               <button
                 onClick={() => setPendingBackup(null)}
-                className="px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                className="px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
             </div>
-          </div>
-        )}
-
-        {importStatus && (
-          <div
-            className={`p-3 rounded-xl text-xs flex items-center gap-2 ${
-              importStatus.isError
-                ? 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-800'
-                : 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 text-emerald-800'
-            }`}
-          >
-            {importStatus.isError ? <AlertTriangle className="w-4 h-4 shrink-0" /> : <Check className="w-4 h-4 shrink-0" />}
-            <span className="font-semibold">{importStatus.message}</span>
           </div>
         )}
       </div>
@@ -545,6 +680,210 @@ export const SettingsView: React.FC = () => {
           <span>{ideas.length} ideas</span>
         </div>
       </div>
+
+      {/* 📥 AI PLAN ARCHITECT MODAL (SMART MERGE & VERIFY) */}
+      {aiModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-150">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-stone-900 border border-white/20 p-5 sm:p-6 text-white shadow-2xl space-y-4 backdrop-blur-2xl overflow-hidden">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/10 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg">
+                  <Sparkles className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-cyan-300">
+                    AI IMPORT & SMART MERGE ENGINE
+                  </span>
+                  <h3 className="text-lg font-extrabold tracking-tight text-white">
+                    Import AI-Generated Plan
+                  </h3>
+                </div>
+              </div>
+              <button
+                onClick={() => setAiModalOpen(false)}
+                className="p-1.5 text-stone-400 hover:text-white rounded-xl transition-colors hover:bg-white/10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 overflow-y-auto flex-1 pr-1">
+              <p className="text-xs text-stone-300 leading-relaxed">
+                Paste the JSON directly from your AI conversation (ChatGPT, Gemini, Claude) or upload a <code className="text-cyan-300">.json</code> file. Daymark will automatically validate fields, calculate duration minutes, assign unique IDs, and sanitize enums.
+              </p>
+
+              {/* Textarea for raw JSON input */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-stone-300 flex items-center gap-1.5">
+                    <FileCode className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Raw AI JSON Text (or Markdown Code Block)</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => aiFileInputRef.current?.click()}
+                    className="text-[11px] font-mono text-cyan-300 hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Upload className="w-3 h-3" />
+                    <span>Or Upload .json file</span>
+                  </button>
+                  <input
+                    type="file"
+                    ref={aiFileInputRef}
+                    onChange={handleAiFileChange}
+                    accept=".json"
+                    className="hidden"
+                  />
+                </div>
+                <textarea
+                  value={aiInputText}
+                  onChange={e => setAiInputText(e.target.value)}
+                  placeholder={`Paste AI JSON output here... e.g.:
+{
+  "activities": [
+    {
+      "title": "Machine Learning Deep Work",
+      "startTime": "08:30",
+      "endTime": "10:30",
+      "category": "University",
+      "date": "${currentWeekMonday}"
+    }
+  ]
+}`}
+                  rows={8}
+                  className="w-full text-xs font-mono p-3.5 rounded-2xl border border-white/15 bg-black/60 text-stone-100 placeholder-stone-600 focus:outline-none focus:border-cyan-400 resize-none"
+                />
+              </div>
+
+              {/* Validation Feedback & Preview */}
+              {aiValidation && (
+                <div
+                  className={`p-3.5 rounded-2xl border text-xs space-y-2 animate-in fade-in duration-150 ${
+                    aiValidation.success
+                      ? 'bg-emerald-500/10 border-emerald-400/40 text-emerald-200'
+                      : 'bg-rose-500/10 border-rose-400/40 text-rose-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 font-bold">
+                    {aiValidation.success ? (
+                      <>
+                        <Check className="w-4 h-4 text-emerald-400 stroke-[3]" />
+                        <span>Plan Verified & Schema Compliant</span>
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                        <span>Validation Error: {aiValidation.error}</span>
+                      </>
+                    )}
+                  </div>
+
+                  {aiValidation.success && aiValidation.stats && (
+                    <div className="space-y-1.5 text-[11px] font-mono text-emerald-300">
+                      <div className="flex flex-wrap gap-3">
+                        <span>● {aiValidation.stats.activities} Activities detected</span>
+                        <span>● {aiValidation.stats.tasks} Tasks detected</span>
+                        {aiValidation.stats.habits > 0 && <span>● {aiValidation.stats.habits} Habits</span>}
+                        {aiValidation.stats.goals > 0 && <span>● {aiValidation.stats.goals} Goals</span>}
+                        {aiValidation.stats.projects > 0 && <span>● {aiValidation.stats.projects} Projects</span>}
+                      </div>
+                      <p className="text-[10px] text-stone-300 font-sans">
+                        Auto-sanitizer will ensure valid IDs, calculate missing durations, and normalize any unrecognized sticker or category enums safely.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {aiImportError && (
+                <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-200 text-xs">
+                  {aiImportError}
+                </div>
+              )}
+
+              {/* Merge vs Replace Mode Selector */}
+              <div className="p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block">
+                  Integration Mode
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label
+                    className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
+                      aiImportMode === 'merge'
+                        ? 'bg-gradient-to-r from-indigo-500/25 to-cyan-500/25 border-cyan-400 text-white'
+                        : 'bg-white/5 border-white/10 text-stone-300 hover:bg-white/10'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="aiImportMode"
+                      checked={aiImportMode === 'merge'}
+                      onChange={() => setAiImportMode('merge')}
+                      className="mt-0.5 accent-cyan-400"
+                    />
+                    <div>
+                      <span className="font-bold text-xs block text-cyan-200">
+                        Smart Merge (Recommended)
+                      </span>
+                      <span className="text-[10px] text-stone-400 block">
+                        Preserves existing data; adds and updates items from AI plan.
+                      </span>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
+                      aiImportMode === 'replace'
+                        ? 'bg-rose-500/20 border-rose-500/60 text-white'
+                        : 'bg-white/5 border-white/10 text-stone-300 hover:bg-white/10'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="aiImportMode"
+                      checked={aiImportMode === 'replace'}
+                      onChange={() => setAiImportMode('replace')}
+                      className="mt-0.5 accent-rose-400"
+                    />
+                    <div>
+                      <span className="font-bold text-xs block text-rose-300">
+                        Full Replace
+                      </span>
+                      <span className="text-[10px] text-stone-400 block">
+                        Overwrites current database completely with imported AI plan.
+                      </span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="pt-3 border-t border-white/10 flex items-center justify-between shrink-0">
+              <button
+                type="button"
+                onClick={() => setAiModalOpen(false)}
+                className="px-4 py-2 text-xs font-mono font-bold text-stone-400 hover:text-white rounded-xl transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!aiValidation?.success}
+                onClick={handleApplyAIPlan}
+                className={`px-5 py-2.5 text-xs font-bold rounded-xl shadow-lg flex items-center gap-2 transition-all cursor-pointer ${
+                  aiValidation?.success
+                    ? 'bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-400 hover:brightness-110 text-white hover:scale-102'
+                    : 'bg-white/10 text-stone-500 cursor-not-allowed'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Apply AI Plan ({aiImportMode === 'merge' ? 'Smart Merge' : 'Full Overwrite'})</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

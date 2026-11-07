@@ -283,9 +283,33 @@ export interface UserPreferences {
   wallpaper?: WallpaperPreset;
 }
 
+export interface DaymarkAISystemSpec {
+  version: string;
+  purpose: string;
+  allowedEnums: {
+    categories: ActivityCategory[];
+    priorities: Priority[];
+    taskStatuses: TaskStatus[];
+    stickerShapes: BackingShape[];
+    stickerColors: string[];
+    stickerIcons: string[];
+    timeFormat: string;
+    dateFormat: string;
+  };
+  activeContextSummary: {
+    currentWeekStart: string;
+    currentWeekEnd: string;
+    today: string;
+    activeGoals: { id: string; title: string; category: string }[];
+    activeProjects: { id: string; title: string; status: string; goalId?: string }[];
+  };
+  instructionsForAI: string;
+}
+
 export interface DaymarkBackup {
   version: number;
   exportedAt: string;
+  _aiSystemSpec?: DaymarkAISystemSpec;
   data: {
     activities: Activity[];
     tasks: Task[];

@@ -140,6 +140,10 @@ const TimelineActivityBubble: React.FC<TimelineActivityBubbleProps> = React.memo
   const color = activity.stickerColor || rec.colorId;
   const icon = activity.stickerIcon || rec.iconKey;
 
+  const durationMin = activity.plannedDurationMinutes || 60;
+  const isShort = durationMin <= 45;
+  const isVeryShort = durationMin <= 30;
+
   // Compute dynamic glass styling (zero nested blur overdraw)
   let bubbleClasses = '';
   if (activity.isUrgent) {
@@ -150,6 +154,15 @@ const TimelineActivityBubble: React.FC<TimelineActivityBubbleProps> = React.memo
     const style = CATEGORY_GLASS_STYLES[activity.category] || CATEGORY_GLASS_STYLES.Other;
     bubbleClasses = `${style.bg} ${style.border} ${style.text} shadow-xs`;
   }
+
+  // Adaptive sizing for short activities & mobile viewports (15-45m blocks never overlap or clip)
+  const capsuleSizeClasses = isVeryShort
+    ? 'min-w-[65px] sm:min-w-[80px] max-w-[170px] px-1.5 py-0.5 rounded-xl gap-1 text-[10px]'
+    : isShort
+    ? 'min-w-[90px] sm:min-w-[110px] max-w-[210px] px-2 py-0.5 rounded-xl gap-1 text-[11px]'
+    : 'min-w-[130px] sm:min-w-[150px] max-w-[260px] px-2.5 py-1 rounded-2xl gap-1.5 text-xs';
+
+  const stickerPixelSize = isVeryShort ? 16 : isShort ? 18 : 20;
 
   return (
     <div
@@ -173,35 +186,36 @@ const TimelineActivityBubble: React.FC<TimelineActivityBubbleProps> = React.memo
         top: `${topPx}px`,
         height: '32px',
       }}
-      className={`activity-capsule absolute z-10 min-w-[150px] max-w-[260px] px-2.5 py-1 rounded-2xl border flex items-center justify-between gap-1.5 cursor-pointer will-change-transform transition-all duration-150 hover:scale-[1.03] hover:z-30 hover:shadow-xl ${bubbleClasses}`}
+      className={`activity-capsule absolute z-10 border flex items-center justify-between cursor-pointer will-change-transform transition-all duration-150 hover:scale-[1.03] hover:z-30 hover:shadow-xl ${capsuleSizeClasses} ${bubbleClasses}`}
     >
-      <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+      <div className="flex items-center gap-1 min-w-0 flex-1 overflow-hidden">
         <ChunkySticker
           shape={shape}
           colorId={color}
           icon={icon}
-          size="xs"
+          size={stickerPixelSize}
           tilt={-3}
           glow={activity.isUrgent}
           className="shrink-0 -ml-0.5"
         />
 
-        {activity.isUrgent && (
+        {/* Hide secondary badges on short activities so titles like 15m prayers never clip */}
+        {!isShort && activity.isUrgent && (
           <span className="hidden sm:inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[8px] font-mono font-black uppercase bg-red-600 text-white shadow-xs shrink-0">
             <Flame className="w-2.5 h-2.5" /> URGENT
           </span>
         )}
 
-        {activity.isStandingRoutine && (
+        {!isShort && activity.isStandingRoutine && (
           <span className="hidden sm:inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[8px] font-mono font-black uppercase bg-white/20 text-white/90 shrink-0">
             <Repeat className="w-2 h-2" /> ROUTINE
           </span>
         )}
 
-        <span className="text-xs font-bold truncate leading-tight flex-1">
+        <span className="font-bold truncate leading-tight flex-1">
           {activity.title}
         </span>
-        <span className="font-mono text-[9px] opacity-80 shrink-0 font-bold ml-1">
+        <span className="font-mono text-[8px] sm:text-[9px] opacity-80 shrink-0 font-bold ml-0.5">
           {activity.startTime}
         </span>
       </div>
@@ -211,7 +225,9 @@ const TimelineActivityBubble: React.FC<TimelineActivityBubbleProps> = React.memo
           e.stopPropagation();
           onToggleComplete(activity.id, dateStr);
         }}
-        className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 transition-all ml-1 ${
+        className={`rounded-full flex items-center justify-center shrink-0 transition-all ml-1 ${
+          isVeryShort ? 'w-3.5 h-3.5' : 'w-4 h-4'
+        } ${
           activity.completed
             ? 'bg-white text-stone-950 shadow-xs'
             : 'border border-white/60 bg-black/20 hover:bg-white/30'
