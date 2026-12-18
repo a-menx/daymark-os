@@ -1,3 +1,5 @@
+![Daymark OS — Local-First Planner](docs/social-preview.png)
+
 # Daymark (`daymark-os`)
 
 [![CI](https://github.com/a-menx/daymark-os/actions/workflows/ci.yml/badge.svg)](https://github.com/a-menx/daymark-os/actions/workflows/ci.yml)
