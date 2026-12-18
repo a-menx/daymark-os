@@ -44,7 +44,7 @@ Daymark runs 100% client-side with zero cloud backend, zero accounts, and zero t
 
 ## Quickstart
 
-**Prerequisites:** Node.js 20+ and npm
+**Prerequisites:** Node.js 22+ and npm
 
 ```bash
 # 1. Clone the repository
