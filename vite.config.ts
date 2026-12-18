@@ -5,7 +5,10 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const base = process.env.GITHUB_PAGES === 'true' ? '/daymark-os/' : '/';
+
   return {
+    base,
     plugins: [
       react(),
       tailwindcss(),

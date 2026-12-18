@@ -1,5 +1,10 @@
 # Daymark (`daymark-os`)
 
+[![CI](https://github.com/a-menx/daymark-os/actions/workflows/ci.yml/badge.svg)](https://github.com/a-menx/daymark-os/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**Live Demo:** https://a-menx.github.io/daymark-os/
+
 A privacy-first, offline-capable Progressive Web App (PWA) for personal life planning—combining a horizontal weekly timeline with tasks, habits, goals, projects, an idea studio, and weekly reviews.
 
 Daymark runs 100% client-side with zero cloud backend, zero accounts, and zero telemetry. All schedules, notes, and backups stay on your device.

@@ -64,19 +64,19 @@ export const WALLPAPER_PRESETS: { id: WallpaperPreset; label: string; url: strin
   {
     id: 'forest',
     label: 'Forest Canopy',
-    url: '/Forest Canopy them.jpg',
+    url: `${import.meta.env.BASE_URL}Forest Canopy them.jpg`,
     fallbackGradient: 'radial-gradient(circle at 50% 20%, #40635B 0%, #22332D 50%, #111A17 100%)',
   },
   {
     id: 'architectural',
     label: 'Architectural',
-    url: '/Architectural.jpg',
+    url: `${import.meta.env.BASE_URL}Architectural.jpg`,
     fallbackGradient: 'linear-gradient(135deg, #A8A29E 0%, #78716C 50%, #292524 100%)',
   },
   {
     id: 'cosmos',
     label: 'Deep Cosmos',
-    url: '/Deep Cosmos them.jpg',
+    url: `${import.meta.env.BASE_URL}Deep Cosmos them.jpg`,
     fallbackGradient: 'radial-gradient(circle at 50% 30%, #312E81 0%, #0F172A 60%, #030712 100%)',
   },
 ];
