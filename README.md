@@ -2,8 +2,22 @@
 
 [![CI](https://github.com/a-menx/daymark-os/actions/workflows/ci.yml/badge.svg)](https://github.com/a-menx/daymark-os/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Launch_Daymark-F4CE14?style=flat&logoColor=141D14)](https://a-menx.github.io/daymark-os/)
 
-**Live Demo:** https://a-menx.github.io/daymark-os/
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/preview-light.png" alt="Daymark Light Mode weekly timeline" />
+      <br />
+      <sub><strong>Light Mode</strong> · Weekly Timeline &amp; Execution Telemetry</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/preview-dark.png" alt="Daymark Dark Mode weekly timeline" />
+      <br />
+      <sub><strong>Dark Mode</strong> · Weekly Timeline &amp; Focus Surface</sub>
+    </td>
+  </tr>
+</table>
 
 A privacy-first, offline-capable Progressive Web App (PWA) for personal life planning—combining a horizontal weekly timeline with tasks, habits, goals, projects, an idea studio, and weekly reviews.
 
