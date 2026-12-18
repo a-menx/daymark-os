@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useDaymark } from '../context/DaymarkContext';
 import { generateAIPromptWithState, sanitizeAndValidateAIPlan, storage } from '../services/storage';
 import { DaymarkBackup } from '../types';
+import { generateCalendarExport } from '../utils/calendarExport';
 import {
   Sliders,
   Sun,
@@ -141,6 +142,16 @@ export const SettingsView: React.FC = () => {
     a.download = `daymark_backup_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportCalendar = () => {
+    const blob = new Blob([generateCalendarExport(activities)], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'daymark-calendar.ics';
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
   // Handle file select for restore
@@ -459,7 +470,7 @@ export const SettingsView: React.FC = () => {
           </span>
         </div>
 
-        {/* 3 Core Data Vault Action Buttons */}
+        {/* Core Data Vault Action Buttons */}
         <div className="flex flex-wrap items-center gap-3">
           {/* 1. Export Full Daymark Backup */}
           <button
@@ -467,6 +478,15 @@ export const SettingsView: React.FC = () => {
             className="flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-400 hover:from-indigo-600 hover:to-cyan-500 rounded-xl shadow-[0_4px_16px_rgba(99,102,241,0.3)] transition-all transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             <span>📦 Export Full Daymark Backup (.json)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCalendar}
+            className="flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-[#1A1614] dark:text-white border border-[#8C705B]/30 dark:border-white/20 bg-white/80 dark:bg-white/[0.05] hover:bg-white dark:hover:bg-white/10 rounded-xl transition-all shadow-xs cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Export .ics Calendar</span>
           </button>
 
           {/* 2. Import / Restore Backup */}
