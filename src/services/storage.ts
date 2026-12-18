@@ -1362,7 +1362,7 @@ class StorageService {
         stickerIcon: 'clapperboard',
         hook: 'Most people plan their day vertically—and that is exactly why they crash by 3pm.',
         referenceLinks: [
-          { id: 'l1', title: 'Horizontal UI Principles', url: 'https://daymark.app/design-principles', note: 'Visual rhythm comparison' },
+          { id: 'l1', title: 'Horizontal UI Principles', url: 'https://github.com/a-menx/daymark-os', note: 'Visual rhythm comparison' },
         ],
         scriptCues: [
           { id: 'c1', spokenAudio: 'Standard digital calendars treat humans like machines packed in vertical columns.', visualCue: 'Show cramped 30-min block grid with red overlap alerts' },
@@ -1370,7 +1370,7 @@ class StorageService {
         ],
         notes: 'Compare standard 7-column vertical layout vs Daymark horizontal stacked layout. Horizontal rows show cadence across the entire day in natural reading order.',
         tags: ['Design', 'Calendar', 'Content'],
-        links: ['https://daymark.app/design-principles'],
+        links: ['https://github.com/a-menx/daymark-os'],
         nextAction: 'Record voiceover test for first 3 beats',
         createdAt: mon,
       },
